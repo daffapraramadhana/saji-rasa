@@ -1,0 +1,18 @@
+{
+  "tool": "image_gen.imagegen built-in",
+  "assets": [
+    {
+      "key": "nusantara",
+      "prompt": "Use case: photorealistic-natural. Create a warm editorial food photograph for an Indonesian catering website's illustrative sample menu. Landscape 3:2, appetizing realistic portion of nasi kotak in open offwhite paper lunch box on light warm wood. White rice, dark tender beef rendang, stir-fried green beans, a small golden potato perkedel and sambal in tiny paper cup, fresh cucumber. Natural soft window sidelight, warm but accurate food color, cream and forest-green textile barely visible at edge. Camera 45 degree overhead, food entirely visible, no hands, text, logo, watermark or decorative garnish. Realistic food textures, restrained commercial food styling, no glossy CGI. One main open box, quiet background, consistent with a friendly modern Indonesian catering brand."
+    },
+    {
+      "key": "snack",
+      "prompt": "Use case: photorealistic-natural. Create a warm editorial food photograph for an Indonesian catering website's illustrative snack-box menu. Landscape 3:2. One open offwhite paper snack box on a light warm wood table, containing three beautifully realistic Indonesian snacks: a golden risoles, a pandan-green rolled dadar gulung, and a neat slice of layered lapis cake. A small folded unbleached napkin and a white cup of tea softly blurred behind. Natural soft sidelight, accurate warm colors, generous but plausible portions, close-up from a 45 degree overhead angle. No hands, text, logo, watermark or extra decorative ingredients. Sophisticated but approachable natural food photography, clearly edible texture, cream/forest green brand mood."
+    },
+    {
+      "key": "prasmanan",
+      "prompt": "Use case: photorealistic-natural. Create a warm editorial food photograph for an Indonesian catering website's illustrative buffet menu. Landscape 3:2. A small neatly styled Indonesian catering buffet of three brushed steel serving trays with white rice, grilled chicken, and colorful sauteed vegetables, arranged on a warm cream tablecloth. Several offwhite ceramic plates and a forest-green linen runner. Frame food closely enough to look appetizing rather than a hotel hall. Natural window sidelight, realistic portions and textures, friendly communal mood, accurate colors, no people, chef hats, text, logos, watermark or fake signage. A few simple fresh herbs only as part of dishes. Professional commercial food photography, no CGI gloss, all three serving trays visible."
+    }
+  ],
+  "notes": "Original files saved in public/assets. Existing approved logo and brand photography reused from brand identity assets."
+}

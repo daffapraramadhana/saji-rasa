@@ -1,0 +1,1 @@
+export default function Brand({light=false,compact=false}:{light?:boolean;compact?:boolean}){return <span className={`brand ${light?'brand-light':''} ${compact?'brand-compact':''}`} aria-label="Saji Rasa Catering"><span className="brand-symbol" aria-hidden="true"/>{!compact&&<span className="brand-word" aria-hidden="true"/>}</span>;}
