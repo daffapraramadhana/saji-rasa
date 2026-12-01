@@ -1,16 +1,23 @@
-import {env} from 'cloudflare:workers';
-import {getChatGPTUser} from '@/app/chatgpt-auth';
+import {getPlatformAdmin, platformDatabase} from '#saji-platform';
+import type {StoreDatabase} from './platform-types';
 import {z} from 'zod';
 import {categories,normalizePhone,validPhone,jakartaDate,type MenuItem,type Order} from './domain';
 import {seedMenus} from './seed';
 
 export class HttpError extends Error{constructor(public status:number,message:string){super(message);}}
-export function db(){if(!env.DB)throw new HttpError(503,'Database belum tersedia. Silakan coba lagi.');return env.DB;}
+export function db(): StoreDatabase {const database=platformDatabase();if(!database)throw new HttpError(503,'Database belum tersedia. Silakan coba lagi.');return database;}
 export function json(value:unknown,status=200){return Response.json(value,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});}
 export async function safe(action:()=>Promise<Response>){try{return await action();}catch(e){if(e instanceof HttpError)return json({error:e.message},e.status);if(e instanceof z.ZodError)return json({error:e.errors[0]?.message??'Periksa kembali data yang kamu isi.'},400);console.error('Request failed',e instanceof Error?e.message:'Unknown error');return json({error:'Ada kendala menyimpan data. Silakan coba lagi.'},503);}}
-export function sameOrigin(req:Request){if(req.headers.get('origin')!==new URL(req.url).origin)throw new HttpError(403,'Permintaan tidak diizinkan.');}
+export function sameOrigin(req: Request) {
+  const origin = req.headers.get('origin');
+  const host = req.headers.get('host');
+  const forwardedProtocol = req.headers.get('x-forwarded-proto');
+  if (origin === new URL(req.url).origin) return;
+  if (host && (forwardedProtocol === 'https' || forwardedProtocol === 'http') && origin === `${forwardedProtocol}://${host}`) return;
+  throw new HttpError(403, 'Permintaan tidak diizinkan.');
+}
 export async function body(req:Request){if(!req.headers.get('content-type')?.includes('application/json'))throw new HttpError(415,'Gunakan data JSON.');const text=await req.text();if(text.length>24000)throw new HttpError(413,'Data terlalu besar.');try{return JSON.parse(text);}catch{throw new HttpError(400,'Format data tidak valid.');}}
-export async function isAdmin(){const user=await getChatGPTUser();const allowed=env.ADMIN_EMAIL?.trim().toLowerCase();return user&&allowed&&user.email.trim().toLowerCase()===allowed?user:null;}
+export const isAdmin = getPlatformAdmin;
 export async function admin(req?:Request){const user=await isAdmin();if(!user)throw new HttpError(403,'Masuk sebagai admin untuk melanjutkan.');if(req)sameOrigin(req);return user;}
 export async function seed(){const database=db();const marker=await database.prepare("SELECT value FROM settings WHERE key='seeded_v1'").first();if(marker)return;
  const now=new Date().toISOString();await database.batch([

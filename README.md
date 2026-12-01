@@ -2,19 +2,21 @@
 
 Website catering, katalog menu, keranjang dan permintaan pesanan. Halaman `/admin` mengelola menu, foto, ketersediaan, arsip, permintaan pesanan, dan informasi usaha.
 
+## Deploy di Hostinger
+
+Gunakan preset **Next.js**, Node.js **22**, pengelola paket **npm**, build command `npm run build`, dan output directory `.next`. Next.js menghasilkan `.next/standalone/server.js` untuk menjalankan aplikasi. Biarkan kolom entry file mengikuti preset Next.js.
+
+Di **Environment Variables**, isi `ADMIN_PASSWORD` dengan kata sandi acak yang unik dan panjangnya minimal 16 karakter. Setelah deploy, gunakan kata sandi itu di `/admin`. Jika variabel belum diisi, katalog tetap dapat dibuka dan akses pengelolaan tetap terkunci.
+
+Hostinger menyimpan menu, pesanan, dan pengaturan di SQLite serta unggahan foto di direktori yang sama. Default-nya `~/.saji-rasa`. Kamu bisa mengatur `SAJI_DATA_DIR` dengan path absolut yang bisa ditulis aplikasi dan berada di luar `public_html` serta folder build agar data bertahan setelah redeploy. Backup direktori ini menggunakan prosedur backup SQLite yang sesuai. Deploy pertama memulai database sendiri dengan menu contoh. Data dan foto yang sebelumnya disimpan di ChatGPT Sites perlu dipindahkan secara terpisah jika ingin dipakai di Hostinger.
+
 ## Menjalankan lokal
 
-Gunakan Node.js 22.13 atau lebih baru. Jalankan installer dan build melalui helper Sites, lalu terapkan migrasi D1 lokal sesuai README starter. `npm run dev` membuka preview di localhost. `npm start` menjalankan Worker hasil build.
+Gunakan Node.js 22.13 atau lebih baru dan `npm install`. Jalankan `npm run dev` untuk preview, atau `npm run build` lalu `npm start` untuk menguji hasil produksi. Gunakan `SAJI_DATA_DIR` terpisah saat menguji. Pengujian domain bisa dijalankan dengan `node --experimental-strip-types --test tests/domain.test.ts`.
 
-Pengujian: `node --experimental-strip-types --test tests/domain.test.ts` dan `npx tsc --noEmit`.
+## ChatGPT Sites
 
-## Akses admin
-
-Produksi menggunakan identitas terverifikasi dari Sign in with ChatGPT. Server membatasi admin sesuai `ADMIN_EMAIL` di pengaturan runtime Sites. Tidak ada kata sandi admin atau token di kode browser. Preview lokal memakai simulasi autentikasi starter. `.dev.vars` tidak disertakan di Git.
-
-## Data
-
-D1 (`DB`) menyimpan menu, pengaturan, serta permintaan pesanan. R2 (`BUCKET`) menyimpan unggahan foto. Seed menu contoh berjalan sekali di luar migrasi. Arsip tidak menghapus menu secara permanen. Rincian pesanan menyimpan snapshot nama dan harga agar tetap utuh ketika katalog berubah.
+Untuk target Cloudflare gunakan `npm run build:sites` saat menyiapkan paket Sites. `npm run dev:sites` menjalankan preview dengan autentikasi lokal starter, sedangkan `npm run start:sites` menjalankan hasil build Worker. Terapkan migrasi SQL di `drizzle/` ke binding D1 untuk preview lokal. Produksi di Sites menggunakan Sign in with ChatGPT dan `ADMIN_EMAIL`, dengan D1 untuk data dan R2 untuk unggahan.
 
 `/api/orders` memeriksa harga dan ketersediaan dari database, minimum porsi, tanggal, kontak, dan idempotensi. Total tidak diambil dari harga yang dikirim browser. Permintaan belum merupakan pesanan final atau pembayaran.
 

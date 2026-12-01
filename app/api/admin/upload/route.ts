@@ -1,3 +1,28 @@
-import {env} from 'cloudflare:workers';
-import {safe,json,admin,HttpError} from '@/lib/server';
-export async function POST(req:Request){return safe(async()=>{await admin(req);if(!env.BUCKET)throw new HttpError(503,'Penyimpanan foto belum tersedia.');const length=Number(req.headers.get('content-length')||0);if(length>5300000)throw new HttpError(413,'Ukuran foto maksimal 5 MB.');const form=await req.formData(),file=form.get('file');if(!file||typeof file==='string')throw new HttpError(400,'Pilih foto terlebih dahulu.');if(file.size>5000000)throw new HttpError(413,'Ukuran foto maksimal 5 MB.');const buffer=await file.arrayBuffer(),b=new Uint8Array(buffer);let ext='',type='';if(b[0]===0x89&&b[1]===0x50&&b[2]===0x4e&&b[3]===0x47){ext='png';type='image/png';}else if(b[0]===0xff&&b[1]===0xd8&&b[2]===0xff){ext='jpg';type='image/jpeg';}else if(new TextDecoder().decode(b.slice(0,4))==='RIFF'&&new TextDecoder().decode(b.slice(8,12))==='WEBP'){ext='webp';type='image/webp';}else throw new HttpError(400,'Gunakan foto JPG, PNG, atau WebP.');const key=crypto.randomUUID()+'.'+ext;await env.BUCKET.put('menus/'+key,buffer,{httpMetadata:{contentType:type}});return json({url:'/api/media/'+key},201);});}
+import { menuPhotos } from '#saji-platform';
+import { safe, json, admin, HttpError } from '@/lib/server';
+
+function photoFormat(bytes: Uint8Array) {
+  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return ['png', 'image/png'];
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return ['jpg', 'image/jpeg'];
+  const decoder = new TextDecoder();
+  if (decoder.decode(bytes.slice(0, 4)) === 'RIFF' && decoder.decode(bytes.slice(8, 12)) === 'WEBP') return ['webp', 'image/webp'];
+  throw new HttpError(400, 'Gunakan foto JPG, PNG, atau WebP.');
+}
+
+export async function POST(request: Request) {
+  return safe(async () => {
+    await admin(request);
+    const storage = menuPhotos();
+    if (!storage) throw new HttpError(503, 'Penyimpanan foto belum tersedia.');
+    if (Number(request.headers.get('content-length')) > 5300000) throw new HttpError(413, 'Ukuran foto maksimal 5 MB.');
+    const file = (await request.formData()).get('file');
+    if (!file || typeof file === 'string') throw new HttpError(400, 'Pilih foto terlebih dahulu.');
+    if (file.size > 5000000) throw new HttpError(413, 'Ukuran foto maksimal 5 MB.');
+
+    const buffer = await file.arrayBuffer();
+    const [extension, contentType] = photoFormat(new Uint8Array(buffer));
+    const key = `${crypto.randomUUID()}.${extension}`;
+    await storage.put(key, buffer, contentType);
+    return json({ url: `/api/media/${key}` }, 201);
+  });
+}

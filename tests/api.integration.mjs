@@ -1,13 +1,28 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
-const base='http://127.0.0.1:5173';
+const base=process.env.SAJI_TEST_URL || 'http://127.0.0.1:5173';
 if(!['127.0.0.1','localhost'].includes(new URL(base).hostname))throw new Error('Integration tests are local-only.');
 let cookie='';
 async function request(path,method='GET',data,authenticated=false,origin=base){const res=await fetch(base+path,{method,headers:{Origin:origin,...(authenticated?{Cookie:cookie}:{}),...(data?{'Content-Type':'application/json'}:{})},...(data?{body:JSON.stringify(data)}:{})});const raw=await res.text();let parsed;try{parsed=JSON.parse(raw);}catch{parsed={error:raw};}return{status:res.status,data:parsed};}
 let r=await request('/api/admin/menus');assert.equal(r.status,403);console.log('PASS anonymous admin access denied');
 r=await request('/api/catalog');assert.equal(r.status,200);assert.ok(r.data.menus.length>=4);
-const signIn=await fetch(base+'/signin-with-chatgpt?return_to=%2Fadmin',{redirect:'manual'});cookie=signIn.headers.getSetCookie().map(x=>x.split(';')[0]).join('; ');assert.ok(cookie);
+const adminPassword = process.env.SAJI_TEST_ADMIN_PASSWORD;
+let signIn;
+if (adminPassword) {
+  const login = (password, origin=base) => fetch(base+'/api/admin/session', {
+    method: 'POST', headers: { Origin: origin }, body: new URLSearchParams({ password }), redirect: 'manual',
+  });
+  assert.equal((await login(adminPassword, 'https://foreign.invalid')).status, 403);
+  assert.equal((await login('incorrect-password')).headers.get('location'), '/admin?login=invalid');
+  signIn = await login(adminPassword);
+  assert.equal(signIn.status, 303);
+  assert.match(signIn.headers.get('set-cookie'), /HttpOnly; SameSite=Lax; Secure/);
+  console.log('PASS production admin password and secure session cookie');
+} else {
+  signIn = await fetch(base+'/signin-with-chatgpt?return_to=%2Fadmin',{redirect:'manual'});
+}
+cookie=signIn.headers.getSetCookie().map(x=>x.split(';')[0]).join('; ');assert.ok(cookie);
 const settingsResult=await request('/api/admin/settings','GET',undefined,true);assert.equal(settingsResult.status,200);const originalSettings=settingsResult.data.settings;
 const menu={name:'Menu Uji Lokal',description:'Fixture pengujian lokal, bukan menu produksi.',category:'Nasi kotak',price:37000,minQty:5,imageUrl:'/assets/hero-sajian.png',available:true,isDemo:true};
 r=await request('/api/admin/menus','POST',menu,true,'https://foreign.invalid');assert.equal(r.status,403);console.log('PASS cross-origin admin mutations denied');
