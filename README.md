@@ -6,7 +6,9 @@ Website catering, katalog menu, keranjang dan permintaan pesanan. Halaman `/admi
 
 Gunakan preset **Next.js**, Node.js **22**, pengelola paket **npm**, build command `npm run build`, dan output directory `.next`. Next.js menghasilkan `.next/standalone/server.js` untuk menjalankan aplikasi. Biarkan kolom entry file mengikuti preset Next.js.
 
-Di **Environment Variables**, isi `ADMIN_PASSWORD` dengan kata sandi acak yang unik dan panjangnya minimal 16 karakter. Setelah deploy, gunakan kata sandi itu di `/admin`. Jika variabel belum diisi, katalog tetap dapat dibuka dan akses pengelolaan tetap terkunci.
+Untuk menyimpan hash, atur `ADMIN_PASSWORD_HASH` dengan format `scrypt-v1:<salt hex 16 byte>:<hasil hex 32 byte>` dari Node.js scrypt dengan parameter default. Gunakan `ADMIN_SESSION_SECRET` acak terpisah minimal 32 karakter. Jika hash dikonfigurasi, aplikasi mengabaikan `ADMIN_PASSWORD`. Perubahan hash atau kunci sesi membatalkan sesi lama.
+
+Sebagai alternatif, di **Environment Variables**, isi `ADMIN_PASSWORD` dengan kata sandi acak yang unik dan panjangnya minimal 16 karakter. Setelah deploy, gunakan kata sandi itu di `/admin`. Jika variabel belum diisi, katalog tetap dapat dibuka dan akses pengelolaan tetap terkunci.
 
 Hostinger menyimpan menu, pesanan, dan pengaturan di SQLite serta unggahan foto di direktori yang sama. Default-nya `~/.saji-rasa`. Kamu bisa mengatur `SAJI_DATA_DIR` dengan path absolut yang bisa ditulis aplikasi dan berada di luar `public_html` serta folder build agar data bertahan setelah redeploy. Backup direktori ini menggunakan prosedur backup SQLite yang sesuai. Deploy pertama memulai database sendiri dengan menu contoh. Data dan foto yang sebelumnya disimpan di ChatGPT Sites perlu dipindahkan secara terpisah jika ingin dipakai di Hostinger.
 

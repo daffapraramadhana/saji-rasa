@@ -1,4 +1,5 @@
-import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -17,13 +18,26 @@ export const adminMode: 'sites' | 'password' = 'password';
 export const adminSignInPath = '/api/admin/session';
 export const adminSignOutPath = '/api/admin/session';
 
-function adminPassword() {
+const deriveKey = promisify(scrypt);
+
+function adminConfig() {
+  const hash = process.env.ADMIN_PASSWORD_HASH;
+  if (hash !== undefined) {
+    const match = /^scrypt-v1:([a-f0-9]{32}):([a-f0-9]{64})$/.exec(hash);
+    const secret = process.env.ADMIN_SESSION_SECRET;
+    if (!match || !secret || secret.length < 32) return null;
+    return {
+      salt: Buffer.from(match[1], 'hex'),
+      expected: Buffer.from(match[2], 'hex'),
+      sessionKey: createHmac('sha256', secret).update(hash).digest('hex'),
+    };
+  }
   const password = process.env.ADMIN_PASSWORD;
-  return password && password.length >= 16 ? password : undefined;
+  return password && password.length >= 16 ? { password, sessionKey: password } : null;
 }
 
 export function hasAdminPassword() {
-  return Boolean(adminPassword());
+  return Boolean(adminConfig());
 }
 
 function equal(left: string, right: string) {
@@ -31,9 +45,12 @@ function equal(left: string, right: string) {
   return timingSafeEqual(digest(left), digest(right));
 }
 
-export function verifyAdminPassword(value: string) {
-  const password = adminPassword();
-  return Boolean(password && equal(value, password));
+export async function verifyAdminPassword(value: string) {
+  const config = adminConfig();
+  if (!config || !value || value.length > 512) return false;
+  if (config.password !== undefined) return equal(value, config.password);
+  const actual = await deriveKey(value, config.salt, 32) as Buffer;
+  return timingSafeEqual(actual, config.expected);
 }
 
 export function allowLoginAttempt(request: Request) {
@@ -54,7 +71,7 @@ function signature(payload: string, password: string) {
 }
 
 export function sessionCookie(clear = false) {
-  const password = adminPassword();
+  const password = adminConfig()?.sessionKey;
   const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
   const attributes = `Path=/; HttpOnly; SameSite=Lax${secure}`;
   if (clear || !password) return `${cookieName}=; ${attributes}; Max-Age=0`;
@@ -64,7 +81,7 @@ export function sessionCookie(clear = false) {
 }
 
 export async function getPlatformAdmin() {
-  const password = adminPassword();
+  const password = adminConfig()?.sessionKey;
   const value = (await cookies()).get(cookieName)?.value;
   if (!password || !value || !/^\d{10}\.[\w-]{24}\.[\w-]{43}$/.test(value)) return null;
   const [expires, nonce, token] = value.split('.');

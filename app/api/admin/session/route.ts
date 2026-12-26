@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     if (!hasAdminPassword()) return backToAdmin('setup');
     if (!allowLoginAttempt(request)) return backToAdmin('wait');
     const password = form.get('password') ?? '';
-    if (!verifyAdminPassword(password)) return backToAdmin('invalid');
+    if (!(await verifyAdminPassword(password))) return backToAdmin('invalid');
     return backToAdmin(undefined, sessionCookie());
   });
 }
