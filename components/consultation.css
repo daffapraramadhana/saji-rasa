@@ -1,0 +1,14 @@
+.saji button.consult { padding:0; border:0; background:none; }
+.saji dialog.wa-draft {
+  width:min(480px,94vw);
+  margin:auto;
+  padding:24px;
+  border-radius:20px;
+  color:var(--ink);
+  background:#fffdf8;
+  text-align:left;
+  font:400 16px/1.55 Manrope,sans-serif;
+}
+.wa-draft>div { display:flex; align-items:center; justify-content:space-between; }
+.saji .wa-draft p { margin:10px 0; width:auto; font:inherit; color:inherit; }
+.wa-draft textarea { display:block; width:100%; margin:16px 0; padding:12px; border:1px solid var(--line); border-radius:10px; }

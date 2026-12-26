@@ -1,114 +1,137 @@
-import { ArrowRight, ChefHat, ClipboardList } from "lucide-react";
+import Consultation, { type Contact } from "./consultation";
+import { ArrowRight, Utensils } from "lucide-react";
+import { needsQuote, rupiah, type MenuItem } from "@/lib/domain";
 
-function Seal() {
-  return (
-    <svg className="seal" viewBox="0 0 120 120" aria-hidden="true">
-      <defs>
-        <path id="seal-top" d="M18 60a42 42 0 0 1 84 0" />
-        <path id="seal-bottom" d="M10 60a50 50 0 0 0 100 0" />
-      </defs>
-      <circle cx="60" cy="60" r="55" fill="currentColor" />
-      {Array.from({ length: 24 }, (_, i) => (
-        <circle
-          key={i}
-          cx="60"
-          cy="9"
-          r="8.8"
-          transform={`rotate(${15 * i} 60 60)`}
-          fill="currentColor"
-        />
-      ))}
-      <g
-        fill="var(--forest-dark)"
-        textAnchor="middle"
-        fontSize="11"
-        letterSpacing="1.6"
-        fontWeight="800"
-      >
-        <text>
-          <textPath href="#seal-top" startOffset="50%">
-            DARI DAPUR
-          </textPath>
-        </text>
-        <text>
-          <textPath href="#seal-bottom" startOffset="50%">
-            SAJI RASA
-          </textPath>
-        </text>
-        <path d="m14 55 2 4 4 1-4 2-2 4-2-4-4-2 4-1zM106 55l2 4 4 1-4 2-2 4-2-4-4-2 4-1z" />
-      </g>
-      <g
-        stroke="var(--forest-dark)"
-        strokeWidth="3.5"
-        fill="none"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M31 59h58q-3 16-21 22H52Q34 75 31 59ZM49 85h22M49 52c5-6-7-9 0-16M60 52c7-8-9-12 1-23M71 52c5-6-7-9 1-16" />
-      </g>
-    </svg>
-  );
-}
-
-export function Rays() {
-  return (
+const art: Record<string, string> = {
+  "Nasi kotak":
+    "M4 29L13 14H41L50 29L46 43H8ZM5 29H49M13 14L10 5H44L41 14M12 27a8 8 0 0 1 16 0M31 21h9l4 6M16 35H38",
+  Tumpeng:
+    "M3 38H51L46 44H8ZM12 37L27 6L42 37M20 22L24 25L27 22L30 25L34 22M5 37Q8 27 14 31M40 31Q45 27 49 37M6 19H14M10 15V23M40 11H48M44 7V15",
+  "Snack box":
+    "M4 26L26 14L50 24V36L28 48L4 37ZM4 26L28 37L50 24M28 37V48M14 31V21L27 13L40 19V29M20 33V25L34 17M15 22L27 28L40 20M27 28V36",
+};
+export const title = (name: string) =>
+  name === "Nasi kotak"
+    ? "Nasi Box"
+    : name === "Snack box"
+      ? "Snack Box"
+      : name;
+export const unit = (m: MenuItem) =>
+  needsQuote(m)
+    ? "tamu"
+    : m.category === "Nasi kotak" || m.category === "Snack box"
+      ? "box"
+      : "porsi";
+export function DishIcon({ category }: { category: string }) {
+  return art[category] ? (
     <svg
-      className="rays"
-      viewBox="0 0 60 54"
-      fill="currentColor"
       aria-hidden="true"
+      width="54"
+      height="54"
+      viewBox="0 0 54 54"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.6"
     >
-      <path d="M3 32Q7 -3 15 2T3 32M15 39Q44 0 49 9T15 39M23 49Q60 32 59 42T23 49" />
+      <path d={art[category]} />
     </svg>
+  ) : (
+    <Utensils />
   );
 }
-
-export default function Hero() {
+export default function Hero({
+  groups,
+  select,
+  contact,
+}: {
+  groups: MenuItem[][];
+  select: (name: string) => void;
+  contact: Contact;
+}) {
+  const shortcuts = groups.slice(0, 3);
   return (
-    <section id="beranda" className="intro">
-      <div className="section-shell intro-inner">
-        <div className="intro-copy">
-          <p className="intro-kicker">
-            <ChefHat size={23} />
-            Katering Nusantara
-          </p>
+    <section className="welcome">
+      <div className="wrap lead">
+        <div>
           <h1>
-            Rasa yang gak
-            <br />
-            pernah{" "}
-            <em>
-              hilang.
-              <svg aria-hidden="true" viewBox="0 0 250 20" fill="currentColor">
-                <path d="M1 16Q92 -9 245 6Q252 7 245 10C150 7 89 9 5 20Q0 20 1 16" />
-              </svg>
-            </em>
+            Rasa yang <br className="wide" />
+            gak <br className="narrow" />
+            pernah <br className="wide" />
+            hilang.
           </h1>
-          <p className="intro-text">
-            Dari makan siang di kantor sampai kumpul keluarga, nikmati masakan
-            rumahan khas Indonesia bersama Saji Rasa.
+          <p>
+            Nasi box, tumpeng, dan snack box{" "}
+            <span className="wide">
+              khas Indonesia untuk makan di rumah, rapat kantor, dan perayaan
+              bersama keluarga.
+            </span>
+            <span className="narrow">
+              untuk keluarga, rapat kantor, dan acara spesial.
+            </span>
           </p>
-          <div className="intro-actions">
-            <a href="#menu" className="button">
-              Lihat Menu <ArrowRight size={20} />
+          <div className="actions">
+            <a className="pill" href="#menu" onClick={() => select("Semua")}>
+              Jelajahi menu <ArrowRight />
             </a>
-            <a href="#cara-pesan" className="button">
-              <ClipboardList size={19} />
-              Cara Pesan
-            </a>
+            <Consultation className="consult" contact={contact}>
+              Konsultasi <span className="wide">WhatsApp</span>
+              <span className="narrow">WA</span>
+            </Consultation>
           </div>
         </div>
-        <div className="platter">
-          <img
-            src="/assets/ayam-bakar.webp"
-            width="1254"
-            height="1254"
-            fetchPriority="high"
-            alt="Ilustrasi ayam bakar dengan nasi, sambal, tempe, dan lalapan di atas daun pisang"
-          />
-          <Rays />
-          <Seal />
-        </div>
+        <img
+          src="/assets/sajian.webp"
+          fetchPriority="high"
+          alt="Tumpeng nasi kuning, nasi box ayam bakar dan snack box"
+          width="1254"
+          height="1254"
+        />
       </div>
+      {!!shortcuts.length && (
+        <div className="ribbon">
+          <div className="wrap">
+            {shortcuts.some((g) => g.some((m) => m.isDemo)) && (
+              <small>Harga contoh</small>
+            )}
+            <div>
+              {shortcuts.map((g) => {
+                const available = g.filter((m) => m.available);
+                const m = available.reduce(
+                  (best, x) => (x.price < best.price ? x : best),
+                  available[0] || g[0],
+                );
+                return (
+                  <a
+                    href="#menu"
+                    key={m.category}
+                    onClick={() => select(m.category)}
+                  >
+                    <DishIcon category={m.category} />
+                    <div>
+                      <strong>{title(m.category)}</strong>
+                      <span>
+                        {!available.length
+                          ? "Belum tersedia"
+                          : needsQuote(m)
+                            ? "Harga sesuai jumlah tamu"
+                            : (available.length > 1 ? "Mulai " : "") +
+                              rupiah(m.price) +
+                              " · Min. " +
+                              m.minQty +
+                              " " +
+                              unit(m)}
+                      </span>
+                    </div>
+                    <ArrowRight />
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

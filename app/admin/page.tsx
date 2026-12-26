@@ -1,5 +1,6 @@
 import { adminMode, adminSignInPath, adminSignOutPath, hasAdminPassword } from '#saji-platform';
 import { isAdmin } from '@/lib/server';
+import Link from 'next/link';
 import Brand from '@/components/brand';
 import AdminPanel from '@/components/admin-panel';
 
@@ -16,7 +17,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const configured = hasAdminPassword();
   return (
     <main className="admin-login">
-      <a href="/" aria-label="Saji Rasa, beranda"><Brand /></a>
+      <Link href="/" aria-label="Saji Rasa, beranda"><Brand /></Link>
       <div>
         <p className="eyebrow">Dapur digital Saji Rasa</p>
         <h1>Selamat datang<br />kembali.</h1>
@@ -31,7 +32,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             </form>
           ) : <p className="form-error" role="status">Akses admin menunggu pengaturan kata sandi.</p>
         ) : <a className="button primary" href={adminSignInPath} target="_top">Masuk dengan ChatGPT</a>}
-        <a className="text-link" href="/">Kembali ke website</a>
+        <Link className="text-link" href="/">Kembali ke website</Link>
       </div>
     </main>
   );

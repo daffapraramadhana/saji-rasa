@@ -3,21 +3,25 @@ import { useState, useEffect, useCallback } from "react";
 import {
   ShoppingBag,
   Plus,
+  Minus,
   X,
   Menu as MenuIcon,
-  Utensils,
-  MapPin,
+  ArrowRight,
   Search,
+  CookingPot,
+  ReceiptText,
   CheckCircle2,
-  MessageCircle,
-  ClipboardList,
 } from "lucide-react";
-import Hero, { Rays } from "./hero";
+import Hero, { title, unit, DishIcon } from "./hero";
+import "./storefront.css";
+import Consultation from "./consultation";
 import Brand from "./brand";
 import OrderDrawer from "./order-drawer";
 import { seedMenus } from "@/lib/seed";
 import {
   categories,
+  estimate,
+  needsQuote,
   rupiah,
   cartTotal,
   type MenuItem,
@@ -51,11 +55,21 @@ const faqs = [
 ];
 
 const sections = [
-  ["beranda", "Beranda"],
   ["menu", "Menu & Paket"],
-  ["tentang", "Tentang Kami"],
   ["cara-pesan", "Cara Pesan"],
+  ["momen", "Kebutuhan"],
   ["faq", "FAQ"],
+];
+const moments = [
+  ["Rumahan", "Makan harian dan arisan", "Makan harian", "15% 0"],
+  ["Kantor", "Rapat dan makan siang tim", "Kebutuhan kantor", "85% 0"],
+  ["Acara keluarga", "Ulang tahun dan syukuran", "Acara keluarga", "15% 100%"],
+  [
+    "Seminar & event",
+    "Konsumsi peserta dan panitia",
+    "Seminar & event",
+    "85% 100%",
+  ],
 ];
 function menuImage(url: string) {
   return seedMenus.some((item) => item.imageUrl === url)
@@ -63,20 +77,8 @@ function menuImage(url: string) {
     : url;
 }
 export default function Storefront() {
-  const [active, setActive] = useState("beranda");
-  useEffect(() => {
-    const track = () => {
-      const section = sections.findLast(
-        ([id]) =>
-          (document.getElementById(id)?.getBoundingClientRect().top ??
-            Infinity) <= 140,
-      );
-      setActive(section?.[0] ?? "beranda");
-    };
-    track();
-    window.addEventListener("scroll", track, { passive: true });
-    return () => window.removeEventListener("scroll", track);
-  }, []);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [occasion, setOccasion] = useState("");
   const [menus, setMenus] = useState<MenuItem[]>(seedMenus),
     [settings, setSettings] = useState(defaults),
     [cart, setCart] = useState<CartItem[]>([]),
@@ -134,281 +136,246 @@ export default function Storefront() {
     const timer = setTimeout(() => setNotice(""), 3500);
     return () => clearTimeout(timer);
   }, [notice]);
-  const add = (m: MenuItem) => {
-    setCart((old) => {
-      const item = old.find((x) => x.menuId === m.id);
-      return item
-        ? old.map((x) =>
-            x.menuId === m.id
-              ? { ...x, quantity: Math.min(x.quantity + 1, 5000) }
-              : x,
+  function add(m: MenuItem, qty: number) {
+    const current = cart.find((x) => x.menuId === m.id);
+    if (
+      (current?.quantity || 0) + qty > 5000 ||
+      (!current && cart.length >= 30)
+    ) {
+      setNotice("Batas keranjang 30 menu dan 5.000 porsi per menu.");
+      return;
+    }
+    setCart(
+      current
+        ? cart.map((x) =>
+            x === current ? { ...x, quantity: x.quantity + qty } : x,
           )
-        : [...old, { menuId: m.id, quantity: m.minQty }];
-    });
-    setNotice(`${m.name} masuk ke pilihanmu.`);
-  };
-  const total = cartTotal(cart, menus),
-    count = cart.reduce((s, x) => s + x.quantity, 0);
-  const visible = menus.filter(
-    (m) =>
-      !m.deletedAt &&
-      (filter === "Semua" || m.category === filter) &&
-      `${m.name} ${m.description}`.toLowerCase().includes(search.toLowerCase()),
+        : [...cart, { menuId: m.id, quantity: qty }],
+    );
+    setDrawer(true);
+  }
+  function select(category: string) {
+    setFilter(category);
+    setSearch("");
+  }
+  const groups = categories
+    .map((c) => menus.filter((m) => !m.deletedAt && m.category === c))
+    .filter((g) => g.length);
+  const visible = groups
+    .filter((g) => filter === "Semua" || filter === g[0].category)
+    .map((g) =>
+      g.filter((m) =>
+        [m.name, m.description, title(m.category)]
+          .join(" ")
+          .toLowerCase()
+          .includes(search.trim().toLowerCase()),
+      ),
+    )
+    .filter((g) => g.length);
+  const total = estimate(
+    cartTotal(cart, menus),
+    menus.some((m) => needsQuote(m) && cart.some((x) => x.menuId === m.id)),
   );
-  const contact = settings.whatsapp
-    ? "https://wa.me/" +
-      settings.whatsapp +
-      "?text=" +
-      encodeURIComponent(
-        "Halo Saji Rasa, saya ingin bertanya tentang catering.",
-      )
-    : "#menu";
+  const count = cart.length;
+  const contact = {
+    whatsapp: settings.whatsapp,
+    message: [
+      "Halo Saji Rasa, saya ingin berkonsultasi tentang katering untuk " +
+        (occasion || "acara saya").toLowerCase() +
+        ".",
+      "Tanggal dan waktu: ",
+      "Lokasi: ",
+      "Jumlah tamu: ",
+      ...cart.map((item) => {
+        const menu = menus.find((m) => m.id === item.menuId);
+        return menu ? menu.name + " — " + item.quantity + " " + unit(menu) : "";
+      }),
+    ].join("\n"),
+  };
   return (
-    <>
-      <header className="site-header">
-        <div className="nav-shell">
-          <a
-            href="#beranda"
-            className="brand-link"
-            aria-label="Saji Rasa, beranda"
-          >
-            <Brand light />
-          </a>
-          <nav
-            className={mobileNav ? "main-nav is-open" : "main-nav"}
-            aria-label="Navigasi utama"
-          >
-            {sections.map(([id, title]) => (
+    <div className="saji" id="beranda">
+      <header className="wrap mast">
+        <a href="#beranda" aria-label="Saji Rasa">
+          <Brand />
+        </a>
+        <nav className={mobileNav ? "expanded" : ""} id="navigation">
+          {sections.map(([id, label]) => (
+            <a key={id} href={"#" + id} onClick={() => setMobileNav(false)}>
+              {label}
+            </a>
+          ))}
+        </nav>
+        <button
+          className="basket"
+          aria-label={"Keranjang (" + count + ")"}
+          onClick={() => {
+            setMobileNav(false);
+            setDrawer(true);
+          }}
+        >
+          <span className="wide">Keranjang ({count})</span>
+          <span className="narrow">
+            <ShoppingBag size={18} />
+            {count}
+          </span>
+        </button>
+        <button
+          className="toggle"
+          aria-label="Menu navigasi"
+          aria-expanded={mobileNav}
+          aria-controls="navigation"
+          onClick={() => setMobileNav(!mobileNav)}
+        >
+          {mobileNav ? <X /> : <MenuIcon />}
+        </button>
+      </header>
+      <main onClick={() => setMobileNav(false)}>
+        <Hero groups={groups} select={select} contact={contact} />
+        <section id="momen" className="wrap block">
+          <h2>Katering untuk setiap kesempatan</h2>
+          <div className="moments">
+            {moments.map(([label, desc, value, pos]) => (
               <a
-                key={id}
-                href={"#" + id}
-                aria-current={active === id ? "location" : undefined}
-                onClick={() => setMobileNav(false)}
+                key={label}
+                href="#menu"
+                onClick={() => {
+                  setOccasion(value);
+                  select("Semua");
+                }}
               >
-                {title}
+                <span style={{ backgroundPosition: pos }} />
+                <h3>
+                  <strong className="wide">{label}</strong>
+                  <strong className="narrow">{label === "Acara keluarga" ? "Keluarga" : label === "Seminar & event" ? "Seminar" : label}</strong>
+                  <ArrowRight />
+                </h3>
+                {desc}
               </a>
             ))}
-          </nav>
-          <div className="nav-actions">
-            <button
-              className="cart-nav"
-              onClick={() => {
-                setMobileNav(false);
-                setDrawer(true);
-              }}
-              aria-label={`Buka keranjang, ${count} porsi`}
-            >
-              <ShoppingBag size={21} />
-              <span>Keranjang</span>
-              <span className="cart-count">{cart.length}</span>
-            </button>
-            <button
-              className="mobile-toggle icon-button"
-              onClick={() => setMobileNav(!mobileNav)}
-              aria-label={mobileNav ? "Tutup navigasi" : "Buka navigasi"}
-              aria-expanded={mobileNav}
-            >
-              {mobileNav ? <X /> : <MenuIcon />}
-            </button>
           </div>
-        </div>
-      </header>
-      <main>
-        <Hero />
-        <section className="menu-section section-shell" id="menu">
-          {catalogError && (
-            <div className="error-banner" role="alert">
-              {catalogError}
-              <button onClick={load}>Coba lagi</button>
-            </div>
-          )}
-          <div className="menu-toolbar">
-            <h2>
-              Menu &amp; Paket
-              <Rays />
-            </h2>
-            <div className="category-tabs" aria-label="Kategori menu">
-              {[
-                "Semua",
-                ...categories.filter((x) =>
-                  menus.some((m) => m.category === x && !m.deletedAt),
-                ),
-              ].map((x) => (
-                <button
-                  key={x}
-                  onClick={() => setFilter(x)}
-                  className={filter === x ? "active" : ""}
-                  aria-pressed={filter === x}
-                >
-                  {x}
-                </button>
-              ))}
-            </div>
-            <label className="menu-search">
-              <Search size={18} />
-              <span className="sr-only">Cari menu</span>
-              <input
-                placeholder="Cari menu..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </label>
-          </div>
-          <div className="menu-grid">
-            {visible.map((m) => (
-              <article className="menu-card" key={m.id}>
-                <div className="menu-photo">
-                  <img
-                    src={menuImage(m.imageUrl)}
-                    alt={m.name}
-                    loading="lazy"
-                    onError={(e) => {
-                      if (
-                        !e.currentTarget.src.endsWith("/assets/hero-sajian.png")
-                      )
-                        e.currentTarget.src = "/assets/hero-sajian.png";
-                    }}
-                  />
-                  {m.isDemo && <span className="photo-label">Menu contoh</span>}
-                  {!m.available && (
-                    <span className="soldout">Belum tersedia</span>
-                  )}
-                </div>
-                <div className="menu-card-body">
-                  <p className="menu-category">{m.category}</p>
-                  <h3>{m.name}</h3>
-                  <p className="menu-description">{m.description}</p>
-                  <div className="menu-meta">
-                    <span>Min. {m.minQty} porsi</span>
-                    {m.isDemo && <span>Harga contoh</span>}
-                  </div>
-                  <div className="menu-card-bottom">
-                    <div>
-                      <strong>{rupiah(m.price)}</strong>
-                      <small>/ porsi</small>
-                    </div>
-                    <button
-                      className="add-menu"
-                      disabled={!m.available}
-                      onClick={() => add(m)}
-                      aria-label={`Tambahkan ${m.name}`}
-                    >
-                      <Plus size={18} />
-                      <span>Tambah</span>
-                    </button>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-          {!visible.length && (
-            <div className="empty-state">
-              <Search size={30} />
-              <h3>Sajianmu belum ketemu?</h3>
-              <p>Coba kata lain atau lihat semua pilihan menu.</p>
+          <small>Ilustrasi suasana acara</small>
+        </section>
+        <section id="menu">
+          <div className="wrap block">
+            <div className="filters">
+              <h2>Menu &amp; Paket</h2>
+              <div>
+                {["Semua", ...groups.map((g) => g[0].category)].map((c) => (
+                  <button
+                    key={c}
+                    aria-pressed={filter === c}
+                    onClick={() => select(c)}
+                  >
+                    {title(c)}
+                  </button>
+                ))}
+              </div>
               <button
-                className="button secondary"
+                aria-label="Cari menu"
+                aria-expanded={searchOpen}
                 onClick={() => {
-                  setFilter("Semua");
+                  setSearchOpen(!searchOpen);
                   setSearch("");
                 }}
               >
-                Lihat semua menu
+                <Search size={18} />
               </button>
             </div>
-          )}
-          <p className="menu-endnote">
-            Ada preferensi makanan atau kebutuhan khusus? Ceritakan di catatan
-            pesananmu.
-          </p>
-        </section>
-        <section className="about-section" id="tentang">
-          <div className="section-shell about-grid">
-            <div className="about-photo">
-              <img
-                src="/assets/kemasan.webp"
-                alt="Konsep kemasan Saji Rasa berwarna hijau tua dan krem"
-                loading="lazy"
+            {searchOpen && (
+              <input
+                className="lookup"
+                type="search"
+                placeholder="Cari menu atau lauk"
+                aria-label="Cari menu atau lauk"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
               />
-              <span className="image-caption">Konsep kemasan</span>
-            </div>
-            <div className="about-copy">
-              <p className="eyebrow">Lebih dekat dengan Saji Rasa</p>
-              <h2>
-                Setiap sajian,
-                <br />
-                punya cerita
-                <br />
-                <em>yang tinggal.</em>
-              </h2>
-              <p>
-                Ada obrolan di sela makan siang. Ada keluarga yang akhirnya
-                berkumpul. Ada momen kecil yang jadi berarti karena dinikmati
-                bersama.
-              </p>
-              <p>
-                Saji Rasa ingin hadir di meja-meja itu. Dengan hidangan yang
-                akrab dan perhatian pada setiap sajian.
-              </p>
-              <a href="#menu" className="text-link">
-                Pilih sajian untuk momenmu
-              </a>
-            </div>
-          </div>
-        </section>
-        <section className="how-section section-shell" id="cara-pesan">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">Biar kami bantu siapkan</p>
-              <h2>
-                Rencana makanmu,
-                <br />
-                selangkah lebih mudah.
-              </h2>
-            </div>
+            )}
             <p>
-              Dari pilihan menu sampai detail acara,
-              <br />
-              semuanya dimulai dari sini.
+              Pilih satu atau beberapa paket untuk {occasion || "pesananmu"}.
+              {occasion && (
+                <button className="clear" onClick={() => setOccasion("")}>
+                  Reset
+                </button>
+              )}
             </p>
+            {catalogError && (
+              <p role="alert">
+                {catalogError} <button onClick={load}>Coba lagi</button>
+              </p>
+            )}
+            <div className="packages">
+              {visible.map((group) => (
+                <Package key={group[0].category} group={group} add={add} />
+              ))}
+            </div>
+            {!visible.length && (
+              <div className="empty-state">
+                Menu tidak ditemukan.
+                <button className="pill" onClick={() => select("Semua")}>
+                  Lihat semua menu
+                </button>
+              </div>
+            )}
+            <small>
+              {menus.some((m) => m.isDemo) && "Menu dan harga contoh. "}Estimasi
+              belum termasuk ongkos kirim.
+            </small>
           </div>
-          <div className="how-grid">
-            <div className="how-step">
-              <Utensils size={27} />
-              <h3>Pilih sajian</h3>
-              <p>
-                Temukan menu yang cocok dan tentukan jumlah porsi yang kamu
-                butuhkan.
-              </p>
-            </div>
-            <div className="how-step">
-              <ClipboardList size={27} />
-              <h3>Ceritakan rencanamu</h3>
-              <p>
-                Isi tanggal, lokasi, dan catatan khusus. Lihat estimasi sebelum
-                mengirim.
-              </p>
-            </div>
-            <div className="how-step">
-              <MessageCircle size={27} />
-              <h3>Kami konfirmasi</h3>
-              <p>
-                Permintaan tersimpan. Saji Rasa akan mengonfirmasi menu, jadwal,
-                dan ongkir.
-              </p>
+        </section>
+        <section id="tentang">
+          <div className="wrap reasons">
+            <img
+              src="/assets/dapur.webp"
+              alt="Lauk dan sayur ditata dalam nasi box"
+              loading="lazy"
+            />
+            <div>
+              <h2>Kenapa Saji Rasa?</h2>
+              <article>
+                <DishIcon category="Nasi kotak" />
+                <div>
+                  <h3>Gabungkan beberapa menu</h3>Pesan nasi box, tumpeng, dan
+                  snack box sekaligus.
+                </div>
+              </article>
+              <article>
+                <CookingPot />
+                <div>
+                  <h3>Sampaikan pilihan lauk</h3>Tulis lauk favorit atau
+                  pantangan di catatan pesanan.
+                </div>
+              </article>
+              <article>
+                <ReceiptText />
+                <div>
+                  <h3>Cek biaya sebelum memesan</h3>Lihat estimasi biaya nasi
+                  box dan snack box di keranjang.
+                </div>
+              </article>
             </div>
           </div>
         </section>
-        <section className="faq-section section-shell" id="faq">
-          <div>
-            <p className="eyebrow">Sebelum mulai memesan</p>
-            <h2>
-              Mungkin ini <br />
-              yang kamu <br />
-              <em>ingin tahu.</em>
-            </h2>
+        <section className="wrap" id="cara-pesan">
+          <h2>Cara pesan</h2>
+          <div className="steps">
+            <article>
+              <h3>01　Pilih paket</h3>Tentukan jumlah box atau tamu, lalu
+              tambahkan pilihanmu ke keranjang.
+            </article>
+            <article>
+              <h3>02　Lengkapi detail</h3>Masukkan tanggal, waktu, alamat, dan
+              permintaan khusus.
+            </article>
+            <article>
+              <h3>03　Konfirmasi via WhatsApp</h3>Tinjau ringkasan dan sepakati
+              menu, harga tumpeng, serta ongkir dengan tim kami.
+            </article>
           </div>
-          <div className="faq-list">
+        </section>
+        <section className="wrap block questions" id="faq">
+          <h2>Pertanyaan umum</h2>
+          <div>
             {faqs.map(([q, a]) => (
               <details key={q}>
                 <summary>
@@ -420,70 +387,62 @@ export default function Storefront() {
             ))}
           </div>
         </section>
-        <section className="closing-section">
-          <div className="section-shell closing-inner">
-            <div>
-              <p>Untuk momen yang ingin kamu nikmati.</p>
-              <h2>
-                Soal hidangan,
-                <br />
-                biar Saji Rasa.
-              </h2>
-            </div>
-            <a href="#menu" className="button cream-button">
-              <Utensils size={19} />
-              Mulai pilih sajian
-            </a>
+        <section className="outro">
+          <div className="wrap">
+            <h2>
+              Soal hidangan,
+              <br />
+              biar Saji Rasa.
+            </h2>
+            <Consultation className="pill" contact={contact}>
+              Konsultasi WhatsApp <ArrowRight />
+            </Consultation>
           </div>
         </section>
       </main>
-      <footer className="site-footer">
-        <div className="section-shell footer-grid">
+      <footer>
+        <div className="wrap">
           <div>
-            <a href="#beranda" aria-label="Saji Rasa, beranda">
-              <Brand />
+            <a href="#beranda" aria-label="Saji Rasa">
+              <Brand light />
             </a>
             <p>Rasa yang gak pernah hilang.</p>
           </div>
           <div>
-            <h3>Jelajahi</h3>
-            <a href="#menu">Menu & paket</a>
+            <b>Jelajahi</b>
+            <a href="#menu">Menu &amp; paket</a>
             <a href="#cara-pesan">Cara pesan</a>
             <a href="#tentang">Tentang kami</a>
           </div>
           <div>
-            <h3>Mari terhubung</h3>
+            <b>Mari terhubung</b>
             {settings.whatsapp ? (
-              <a href={contact} target="_blank" rel="noreferrer">
+              <a href={"https://wa.me/" + settings.whatsapp}>
                 WhatsApp Saji Rasa
               </a>
             ) : (
-              <span>Kontak bisnis akan segera tersedia.</span>
+              <p>Kontak bisnis akan segera tersedia.</p>
             )}
-            <p className="footer-area">
-              <MapPin size={15} />
+            <p>
               {settings.serviceArea ||
                 "Area pengiriman dikonfirmasi saat pemesanan."}
             </p>
           </div>
-        </div>
-        <div className="section-shell footer-bottom">
-          <span>© {new Date().getFullYear()} Saji Rasa</span>
+          <p>© {new Date().getFullYear()} Saji Rasa</p>
           <a href="/admin">Kelola menu</a>
-          <span>Dibuat untuk rasa yang tinggal.</span>
         </div>
       </footer>
-      {cart.length > 0 && !drawer && (
+      {!!cart.length && !drawer && (
         <button className="floating-cart" onClick={() => setDrawer(true)}>
-          <ShoppingBag size={21} />
+          <ShoppingBag />
           <span>
-            <strong>{count} porsi pilihanmu</strong>
-            <small>{rupiah(total)} estimasi menu</small>
+            <strong>{cart.length} pilihan menu</strong>
+            <small>{total}</small>
           </span>
           <span>Lihat pesanan</span>
         </button>
       )}
-      <div className={`toast ${notice ? "show" : ""}`} aria-live="polite">
+      <div className={"toast " + (notice ? "show" : "")} aria-live="polite">
         {notice && (
           <>
             <CheckCircle2 size={19} />
@@ -491,14 +450,115 @@ export default function Storefront() {
           </>
         )}
       </div>
-      <OrderDrawer
-        open={drawer}
+      {drawer&&<OrderDrawer
         close={() => setDrawer(false)}
         cart={cart}
         setCart={setCart}
         menus={menus}
         settings={settings}
-      />
-    </>
+        occasion={occasion}
+      />}
+    </div>
+  );
+}
+function Package({
+  group,
+  add,
+}: {
+  group: MenuItem[];
+  add: (m: MenuItem, n: number) => void;
+}) {
+  const [id, choose] = useState("");
+  const m =
+    group.find((x) => x.id === id) ||
+    group.find((x) => x.available) ||
+    group[0];
+  return (
+    <article className="dish">
+      <img loading="lazy" src={menuImage(m.imageUrl)} alt={m.name} />
+      <div>
+        <h3>{title(m.category)}</h3>
+        {group.length > 1 ? (
+          <select
+            aria-label={"Paket " + title(m.category)}
+            value={m.id}
+            onChange={(e) => choose(e.target.value)}
+          >
+            {group.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+                {x.available ? "" : " (habis)"}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <b>{m.name}</b>
+        )}
+        <p>{m.description}</p>
+        <div className="pricing">
+          <h4>
+            {needsQuote(m)
+              ? "Harga sesuai pesanan"
+              : rupiah(m.price) + " / " + unit(m)}
+          </h4>
+          <small>
+            {needsQuote(m)
+              ? "Masukkan jumlah tamu"
+              : "Minimal " + m.minQty + " " + unit(m)}
+          </small>
+        </div>
+        <Quantity key={m.id} menu={m} add={add} />
+      </div>
+    </article>
+  );
+}
+function Quantity({
+  menu: m,
+  add,
+}: {
+  menu: MenuItem;
+  add: (m: MenuItem, n: number) => void;
+}) {
+  const [amount, set] = useState(String(m.minQty));
+  const n = Number(amount);
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        add(m, n);
+      }}
+    >
+      <div className="quantity-control">
+        <button
+          type="button"
+          aria-label={"Kurangi " + m.name}
+          disabled={n <= m.minQty}
+          onClick={() => set(String(n - 1))}
+        >
+          <Minus size={16} />
+        </button>
+        <input
+          aria-label={"Jumlah " + unit(m) + " " + m.name}
+          type="number"
+          inputMode="numeric"
+          required
+          min={m.minQty}
+          max={5000}
+          value={amount}
+          onChange={(e) => set(e.target.value)}
+        />
+        <button
+          type="button"
+          aria-label={"Tambah satu " + m.name}
+          disabled={n >= 5000}
+          onClick={() => set(String(Math.max(n + 1, m.minQty)))}
+        >
+          <Plus size={16} />
+        </button>
+      </div>
+      <button className="pill" disabled={!m.available}>
+        {m.available ? "Tambah" : "Habis"}
+      </button>
+    </form>
   );
 }
